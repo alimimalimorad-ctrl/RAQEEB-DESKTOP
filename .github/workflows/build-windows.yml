@@ -1,6 +1,9 @@
 name: Build RAQEEB Windows installer
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
   push:
     tags:
