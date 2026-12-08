@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "^37.2.0",
@@ -16,10 +16,23 @@
   "build": {
     "appId": "com.raqeeb.desktop",
     "productName": "رقيب",
-    "directories": { "output": "dist" },
-    "files": ["main.js", "preload.js", "package.json"],
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "artifactName": "RAQEEB-Setup-${version}.${ext}"
     },
     "nsis": {
