@@ -1,0 +1,35 @@
+{
+  "name": "raqeeb-desktop",
+  "version": "1.0.0",
+  "description": "RAQEEB Windows desktop application",
+  "main": "main.js",
+  "author": "RAQEEB",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.raqeeb.desktop",
+    "productName": "رقيب",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "preload.js", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "RAQEEB-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "رقيب",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
