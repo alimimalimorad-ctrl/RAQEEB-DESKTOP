@@ -14,7 +14,43 @@ function isTrustedAppUrl(rawUrl) {
   }
 }
 
-function createWindow() {
+
+function installPasswordVisibility(win) {
+  const inject = () => {
+    win.webContents.executeJavaScript(`(() => {
+      const input = document.getElementById("password");
+      if (!input || input.dataset.raqeebVisibilityReady === "1") return;
+
+      const wrapper = document.createElement("div");
+      wrapper.style.cssText = "position:relative;width:100%;";
+      input.parentNode.insertBefore(wrapper, input);
+      wrapper.appendChild(input);
+
+      input.style.width = "100%";
+      input.style.boxSizing = "border-box";
+      input.style.paddingLeft = "96px";
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.textContent = "👁 إظهار";
+      toggle.setAttribute("aria-label", "إظهار كلمة المرور");
+      toggle.setAttribute("aria-pressed", "false");
+      toggle.style.cssText = "position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:5;border:0;border-radius:8px;padding:6px 9px;background:#e8f1ef;color:#123b4b;font:600 13px Arial;cursor:pointer;";
+      toggle.addEventListener("click", () => {
+        const showPassword = input.type === "password";
+        input.type = showPassword ? "text" : "password";
+        toggle.textContent = showPassword ? "🙈 إخفاء" : "👁 إظهار";
+        toggle.setAttribute("aria-label", showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+        toggle.setAttribute("aria-pressed", String(showPassword));
+      });
+      wrapper.appendChild(toggle);
+      input.dataset.raqeebVisibilityReady = "1";
+    })()`).catch(() => {});
+  };
+
+  win.webContents.on("did-finish-load", inject);
+}
+\nfunction createWindow() {
   const win = new BrowserWindow({
     width: 1440,
     height: 940,
@@ -32,7 +68,7 @@ function createWindow() {
     }
   });
 
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => win.show());\n  installPasswordVisibility(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isTrustedAppUrl(url)) return { action: "allow" };
     shell.openExternal(url);
