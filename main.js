@@ -50,7 +50,8 @@ function installPasswordVisibility(win) {
 
   win.webContents.on("did-finish-load", inject);
 }
-\nfunction createWindow() {
+
+function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
     height: 940,
@@ -68,7 +69,8 @@ function installPasswordVisibility(win) {
     }
   });
 
-  win.once("ready-to-show", () => win.show());\n  installPasswordVisibility(win);
+  win.once("ready-to-show", () => win.show());
+  installPasswordVisibility(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isTrustedAppUrl(url)) return { action: "allow" };
     shell.openExternal(url);
