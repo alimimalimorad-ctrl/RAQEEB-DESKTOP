@@ -1,6 +1,6 @@
 {
   "name": "raqeeb-desktop",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RAQEEB Windows desktop application",
   "main": "main.js",
   "author": "RAQEEB",
@@ -28,9 +28,7 @@
       "target": [
         {
           "target": "nsis",
-          "arch": [
-            "x64"
-          ]
+          "arch": ["x64"]
         }
       ],
       "artifactName": "RAQEEB-Setup-${version}.${ext}"
