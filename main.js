@@ -2,53 +2,87 @@ const { app, BrowserWindow, shell, session, dialog } = require("electron");
 const path = require("node:path");
 
 const APP_URL = "https://raqeeb-chi.vercel.app/";
+const APP_HOST = "raqeeb-chi.vercel.app";
+const TRUSTED_HOSTS = new Set([APP_HOST, "zrqhrsotcgxtnncfiaij.supabase.co"]);
 
 function isTrustedAppUrl(rawUrl) {
   try {
-    const u = new URL(rawUrl);
-    return u.protocol === "https:" &&
-      (u.hostname === "raqeeb-chi.vercel.app" ||
-       u.hostname === "zrqhrsotcgxtnncfiaij.supabase.co");
+    const url = new URL(rawUrl);
+    return url.protocol === "https:" && TRUSTED_HOSTS.has(url.hostname);
   } catch {
     return false;
   }
 }
 
-
 function installPasswordVisibility(win) {
-  const inject = () => {
-    win.webContents.executeJavaScript(`(() => {
-      const input = document.getElementById("password");
-      if (!input || input.dataset.raqeebVisibilityReady === "1") return;
+  const script = String.raw`(() => {
+    if (location.hostname !== "${APP_HOST}") return;
 
-      const wrapper = document.createElement("div");
-      wrapper.style.cssText = "position:relative;width:100%;";
-      input.parentNode.insertBefore(wrapper, input);
-      wrapper.appendChild(input);
+    const enhance = () => {
+      const inputs = document.querySelectorAll(
+        'input[type="password"], input#password, input[name="password"]'
+      );
 
-      input.style.width = "100%";
-      input.style.boxSizing = "border-box";
-      input.style.paddingLeft = "96px";
+      for (const input of inputs) {
+        if (input.dataset.raqeebVisibilityReady === "1") continue;
+        if (!input.parentElement) continue;
 
-      const toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.textContent = "👁 إظهار";
-      toggle.setAttribute("aria-label", "إظهار كلمة المرور");
-      toggle.setAttribute("aria-pressed", "false");
-      toggle.style.cssText = "position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:5;border:0;border-radius:8px;padding:6px 9px;background:#e8f1ef;color:#123b4b;font:600 13px Arial;cursor:pointer;";
-      toggle.addEventListener("click", () => {
-        const showPassword = input.type === "password";
-        input.type = showPassword ? "text" : "password";
-        toggle.textContent = showPassword ? "🙈 إخفاء" : "👁 إظهار";
-        toggle.setAttribute("aria-label", showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
-        toggle.setAttribute("aria-pressed", String(showPassword));
-      });
-      wrapper.appendChild(toggle);
-      input.dataset.raqeebVisibilityReady = "1";
-    })()`).catch(() => {});
-  };
+        const parent = input.parentElement;
+        const style = getComputedStyle(parent);
+        if (style.position === "static") parent.style.position = "relative";
 
-  win.webContents.on("did-finish-load", inject);
+        input.style.boxSizing = "border-box";
+        input.style.paddingLeft = "92px";
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.textContent = "👁 إظهار";
+        toggle.setAttribute("aria-label", "إظهار كلمة المرور");
+        toggle.setAttribute("aria-pressed", "false");
+        toggle.style.cssText =
+          "position:absolute;left:8px;top:50%;transform:translateY(-50%);" +
+          "z-index:20;border:0;border-radius:8px;padding:6px 9px;" +
+          "background:#e8f1ef;color:#123b4b;font:600 13px Arial;cursor:pointer;";
+
+        toggle.addEventListener("click", () => {
+          const show = input.type === "password";
+          input.type = show ? "text" : "password";
+          toggle.textContent = show ? "🙈 إخفاء" : "👁 إظهار";
+          toggle.setAttribute("aria-label", show ? "إخفاء كلمة المرور" : "إظهار كلمة المرور");
+          toggle.setAttribute("aria-pressed", String(show));
+          input.focus();
+        });
+
+        parent.appendChild(toggle);
+        input.dataset.raqeebVisibilityReady = "1";
+      }
+    };
+
+    enhance();
+    const observer = new MutationObserver(enhance);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+  })();`;
+
+  win.webContents.on("did-finish-load", () => {
+    win.webContents.executeJavaScript(script).catch(() => {});
+  });
+}
+
+async function showConnectionError(win) {
+  if (win.isDestroyed()) return;
+  const result = await dialog.showMessageBox(win, {
+    type: "error",
+    title: "تعذر الاتصال",
+    message: "تعذر فتح منصة رقيب. تحقق من اتصال الإنترنت.",
+    detail: "يمكنك إعادة المحاولة دون حذف بياناتك أو تغيير حسابك.",
+    buttons: ["إعادة المحاولة", "إغلاق"],
+    defaultId: 0,
+    cancelId: 1
+  });
+  if (result.response === 0 && !win.isDestroyed()) {
+    win.loadURL(APP_URL).catch(() => showConnectionError(win));
+  }
 }
 
 function createWindow() {
@@ -71,36 +105,49 @@ function createWindow() {
 
   win.once("ready-to-show", () => win.show());
   installPasswordVisibility(win);
+
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isTrustedAppUrl(url)) return { action: "allow" };
     shell.openExternal(url);
     return { action: "deny" };
   });
+
   win.webContents.on("will-navigate", (event, url) => {
     if (!isTrustedAppUrl(url)) {
       event.preventDefault();
       shell.openExternal(url);
     }
   });
-  win.loadURL(APP_URL).catch(async () => {
-    await dialog.showMessageBox(win, {
-      type: "error",
-      title: "تعذر الاتصال",
-      message: "تعذر فتح منصة رقيب. تحقق من اتصال الإنترنت ثم أعد تشغيل البرنامج."
-    });
-  });
+
+  win.loadURL(APP_URL).catch(() => showConnectionError(win));
+  return win;
 }
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    const origin = details && details.requestingUrl ? details.requestingUrl : "";
-    const trustedOrigin = origin.startsWith("https://raqeeb-chi.vercel.app/");
-    callback(permission === "geolocation" && trustedOrigin);
+    let allowed = false;
+    try {
+      const requestingUrl = new URL(details?.requestingUrl || "");
+      allowed = permission === "geolocation" &&
+        requestingUrl.protocol === "https:" &&
+        requestingUrl.hostname === APP_HOST;
+    } catch {
+      allowed = false;
+    }
+    callback(allowed);
   });
+
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    const trustedOrigin = String(requestingOrigin || "").startsWith("https://raqeeb-chi.vercel.app");
-    return permission === "geolocation" && trustedOrigin;
+    try {
+      const origin = new URL(requestingOrigin);
+      return permission === "geolocation" &&
+        origin.protocol === "https:" &&
+        origin.hostname === APP_HOST;
+    } catch {
+      return false;
+    }
   });
+
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
