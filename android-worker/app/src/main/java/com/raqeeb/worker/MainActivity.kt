@@ -74,6 +74,9 @@ class MainActivity : Activity() {
             text = "أوافق على مشاركة موقعي أثناء العمل مع ظهور إشعار دائم، ويمكنني إيقافها في أي وقت."
             isChecked = false
         }
+        consent.setOnCheckedChangeListener { _, checked ->
+            startButton.isEnabled = checked && workerToken != null
+        }
         root.addView(consent)
 
         startButton = Button(this).apply {
