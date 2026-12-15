@@ -7,6 +7,9 @@ on:
       - fix/avoid-duplicate-password-toggle
     tags:
       - "desktop-v*"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
