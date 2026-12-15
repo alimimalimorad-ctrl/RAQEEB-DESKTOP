@@ -105,9 +105,11 @@ class TrackingService : Service() {
                 lastSentAt = now
                 network.execute {
                     runCatching { WorkerApi.sendLocation(token, location) }
-                        .onFailure { updateNotification("تعذر إرسال آخر تحديث. تحقق من اتصال الإنترنت.") }
+                        .onFailure {
+                            if (!stoppedByUser) updateNotification("تعذر إرسال آخر تحديث. تحقق من اتصال الإنترنت.")
+                        }
                         .onSuccess {
-                            updateNotification("المشاركة نشطة · دقة GPS التقريبية ${location.accuracy.toInt()} متر")
+                            if (!stoppedByUser) updateNotification("المشاركة نشطة · دقة GPS التقريبية ${location.accuracy.toInt()} متر")
                         }
                 }
             }
