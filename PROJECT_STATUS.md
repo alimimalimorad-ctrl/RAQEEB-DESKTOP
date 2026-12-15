@@ -17,6 +17,15 @@ Last updated: 2026-12-15
 - Supabase `worker-tracking` Edge Function is ACTIVE, version 10, with `verify_jwt=false`; its `consent` and `location` payload fields match the Android client.
 - No database, Edge Function, or production deployment changes were made.
 
+## Windows desktop installer
+
+- Windows PR: https://github.com/alimimalimorad-ctrl/RAQEEB-DESKTOP/pull/1 (draft; not merged).
+- Password visibility duplicate-toggle guard is on branch `fix/avoid-duplicate-password-toggle`.
+- Windows PR build: https://github.com/alimimalimorad-ctrl/RAQEEB-DESKTOP/actions/runs/49550690960
+- Build result: SUCCESS for commit `651876cfa3b06bb24c706488d8b29cde7ef3408a`.
+- Artifact ID: `16885680931`; installer file `RAQEEB-Setup-1.0.1.exe` extracted and verified as a Windows NSIS PE executable (100,177,071 bytes).
+- The installer has not yet been installed or tested on the user's Windows computer. Treat it as a test build, not a final production release.
+
 ## Important limitations / next steps
 
 1. APK is a DEBUG build, not a signed production release.
