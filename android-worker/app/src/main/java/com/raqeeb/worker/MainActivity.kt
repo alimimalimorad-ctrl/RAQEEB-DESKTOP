@@ -18,10 +18,10 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import androidx.core.content.ContextCompat
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private lateinit var linkInput: EditText
     private lateinit var webView: WebView
     private lateinit var consent: CheckBox
@@ -170,7 +170,12 @@ class MainActivity : AppCompatActivity() {
         }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            return
         }
+        startServiceNow(token)
+    }
+
+    private fun startServiceNow(token: String) {
         val service = Intent(this, TrackingService::class.java).putExtra(TrackingService.EXTRA_TOKEN, token)
         ContextCompat.startForegroundService(this, service)
         status.text = "بدأت مشاركة الموقع. سيظل إشعار رقيب ظاهراً حتى توقفها."
@@ -178,14 +183,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopTracking() {
-        stopService(Intent(this, TrackingService::class.java).setAction(TrackingService.ACTION_STOP))
+        startService(Intent(this, TrackingService::class.java).setAction(TrackingService.ACTION_STOP))
         status.text = "تم إرسال طلب إيقاف مشاركة الموقع."
         startButton.isEnabled = workerToken != null && consent.isChecked
     }
 
     private fun hasLocationPermission(): Boolean =
-        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -193,8 +197,11 @@ class MainActivity : AppCompatActivity() {
             if (hasLocationPermission()) loadPendingRegistration()
             else status.text = "لم تمنح إذن الموقع؛ لن يتم التسجيل أو التتبع."
         } else if (requestCode == REQUEST_NOTIFICATIONS) {
-            status.text = if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-                "تم السماح بإشعارات رقيب." else "قد لا يظهر الإشعار على الشاشة؛ ستبقى خدمة الموقع خاضعة لنظام أندرويد."
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                workerToken?.let(::startServiceNow)
+            } else {
+                status.text = "لم يتم منح إذن الإشعارات؛ لم يبدأ التتبع حتى يبقى إشعار المشاركة واضحاً."
+            }
         }
     }
 
