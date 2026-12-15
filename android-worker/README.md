@@ -29,3 +29,6 @@ gradle -p android-worker :app:assembleDebug
 - لا نطلب ACCESS_BACKGROUND_LOCATION لأن الخدمة تبدأ من واجهة ظاهرة وتعمل كـ foreground service مع إشعار دائم.
 - مفتاح Supabase المستخدم هو مفتاح publishable المخصص للعميل، وليس service-role key.
 - لم يتم تغيير قاعدة البيانات أو Edge Function أو منصة الإنتاج.
+
+
+CI note: the Android SDK workflow installs only platform-tools in the setup action, then installs the pinned Android 35 platform and build tools explicitly.
