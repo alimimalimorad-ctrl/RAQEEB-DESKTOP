@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         linkInput = EditText(this).apply {
             hint = "https://raqeeb-chi.vercel.app/join.html?token=..."
             textSize = 13f
-            singleLine = true
+            isSingleLine = true
         }
         root.addView(linkInput, LinearLayout.LayoutParams(-1, -2))
 
