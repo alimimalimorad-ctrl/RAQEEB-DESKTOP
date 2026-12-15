@@ -6,6 +6,9 @@ on:
       - main
     tags:
       - "desktop-v*"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
