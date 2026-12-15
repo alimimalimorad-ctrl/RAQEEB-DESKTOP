@@ -181,7 +181,7 @@ class MainActivity : Activity() {
     private fun startServiceNow(token: String) {
         val service = Intent(this, TrackingService::class.java).putExtra(TrackingService.EXTRA_TOKEN, token)
         ContextCompat.startForegroundService(this, service)
-        status.text = "بدأت مشاركة الموقع. سيظل إشعار رقيب ظاهراً حتى توقفها."
+        status.text = "جارٍ تفعيل مشاركة الموقع. سيظهر إشعار رقيب أثناء عملها."
         startButton.isEnabled = false
     }
 
