@@ -24,6 +24,9 @@ function installPasswordVisibility(win) {
       );
 
       for (const input of inputs) {
+        // The current web dashboard already renders its own password toggle.
+        // Avoid adding a second eye button inside the Windows wrapper.
+        if (input.id === "password" && document.getElementById("togglePassword")) continue;
         if (input.dataset.raqeebVisibilityReady === "1") continue;
         if (!input.parentElement) continue;
 

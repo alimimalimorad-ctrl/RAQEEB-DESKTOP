@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - fix/avoid-duplicate-password-toggle
     tags:
       - "desktop-v*"
   pull_request:
