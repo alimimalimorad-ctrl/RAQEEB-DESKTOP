@@ -9,6 +9,8 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@drawable/ic_raqeeb"
+        android:roundIcon="@drawable/ic_raqeeb"
         android:label="رقيب - العامل"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
