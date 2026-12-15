@@ -1,6 +1,10 @@
 name: Build RAQEEB Worker APK
 
 on:
+  pull_request:
+    paths:
+      - "android-worker/**"
+      - ".github/workflows/android-worker.yml"
   workflow_dispatch:
   push:
     paths:
