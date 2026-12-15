@@ -47,13 +47,27 @@ class TrackingService : Service() {
         }
 
         stoppedByUser = false
-        startAsForeground()
-        beginLocationUpdates(token)
-        network.execute { runCatching { WorkerApi.setConsent(token, true) } }
+        startAsForeground("جارٍ تفعيل موافقتك على مشاركة الموقع…")
+        // Activate server-side consent before requesting or transmitting location updates.
+        network.execute {
+            try {
+                WorkerApi.setConsent(token, true)
+                android.os.Handler(Looper.getMainLooper()).post {
+                    if (!stoppedByUser) beginLocationUpdates(token)
+                }
+            } catch (error: Throwable) {
+                android.os.Handler(Looper.getMainLooper()).post {
+                    if (!stoppedByUser) {
+                        updateNotification("تعذر تفعيل مشاركة الموقع على الخادم. أوقفنا التتبع؛ تحقق من الإنترنت ثم أعد المحاولة.")
+                        stopSharing()
+                    }
+                }
+            }
+        }
         return START_STICKY
     }
 
-    private fun startAsForeground() {
+    private fun startAsForeground(message: String) {
         val stopIntent = Intent(this, TrackingService::class.java).setAction(ACTION_STOP)
         val stopPending = PendingIntent.getService(
             this, 41, stopIntent,
@@ -62,7 +76,7 @@ class TrackingService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentTitle("رقيب: مشاركة الموقع نشطة")
-            .setContentText("يتم تحديث موقعك أثناء العمل. يمكنك إيقاف المشاركة من هنا.")
+            .setContentText(message)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .addAction(android.R.drawable.ic_media_pause, "إيقاف المشاركة", stopPending)
