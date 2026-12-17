@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b4b"><link rel="manifest" href="/manifest.webmanifest">
+<title>رقيب | لوحة الإدارة</title><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<header><div><h1>رقيب <span>RAQEEB</span></h1><small>إدارة ومتابعة فرق العمل الميدانية</small></div><button id="logout" class="secondary hidden">تسجيل الخروج</button></header>
+<main class="wrap">
+<section id="auth" class="card auth">
+<h2>دخول الإدارة</h2><p class="muted">سجّل الدخول أو أنشئ حساب المالك.</p>
+<label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+<label for="password">كلمة المرور</label><div class="password-field"><input id="password" type="password" autocomplete="current-password" placeholder="8 أحرف على الأقل"><button id="togglePassword" type="button" class="secondary password-toggle" aria-pressed="false">إظهار</button></div>
+<div class="row"><button id="login">دخول</button><button id="signup" class="secondary">إنشاء حساب</button></div><p id="authMsg" class="msg hidden"></p>
+</section>
+<div id="dashboard" class="hidden">
+<section class="stats">
+<div class="stat">مواقع العمل<b id="siteCount">0</b></div><div class="stat">العمال المسجلون<b id="workerCount">0</b></div><div class="stat">مواقع حديثة<b id="locatedCount">0</b></div><div class="stat">آخر تحديث<b id="lastUpdate">—</b></div>
+</section>
+<section class="card">
+<div class="row spread"><h2>رابط تسجيل العمال المشترك</h2><button id="createJoinLink">إنشاء / تجديد الرابط</button></div>
+<p class="muted">رابط واحد ترسله لجميع العمال. يدخل العامل اسمه ورقمه الوظيفي ويوافق على مشاركة الموقع. يحدد رقيب موقع العمل تلقائياً إذا كان العامل داخل نطاق أحد المواقع المسجلة. تجديد الرابط يعطل الرابط السابق.</p>
+<div id="joinLinkBox" class="hidden"><input id="joinLink" readonly><div class="row"><button id="copyJoinLink" class="secondary">نسخ الرابط</button><button id="disableJoinLink" class="danger">إيقاف الرابط</button></div></div>
+<p id="joinMsg" class="msg hidden"></p>
+</section>
+<section class="card">
+<h2>إضافة موقع عمل</h2><div class="grid">
+<div><label for="newSiteName">اسم الموقع</label><input id="newSiteName" placeholder="اسم موقع العمل"></div>
+<div><label for="newRadius">نطاق الموقع بالمتر</label><input id="newRadius" type="number" min="30" max="5000" value="500"></div>
+<div><label for="newLat">خط العرض</label><input id="newLat" type="number" step="any" placeholder="GPS"></div>
+<div><label for="newLon">خط الطول</label><input id="newLon" type="number" step="any" placeholder="GPS"></div>
+</div><div class="row"><button id="captureSiteGps" class="secondary">تحديد إحداثياتي الحالية</button><button id="addSite">إضافة الموقع</button></div><p id="newSiteMsg" class="msg hidden"></p>
+</section>
+<section class="card"><div class="row spread"><h2>إدارة مواقع العمل</h2><button id="refresh" class="secondary">تحديث البيانات</button></div><p class="muted">يمكن تعديل الاسم والإحداثيات والنطاق، أو تعطيل الموقع مؤقتاً. لا يمكن حذف موقع ما دام مرتبطاً بعمال؛ انقل العمال أولاً.</p><div id="sites"></div></section>
+<section class="card"><h2>خريطة متابعة العمال المباشرة</h2><p class="muted">تحديث كل 5 ثوانٍ. الأخضر داخل النطاق بثقة، والأحمر خارجه بثقة، والبرتقالي قرب الحدود أو عندما لا تكفي دقة GPS للحسم، والرمادي لموقع قديم. الدائرة حول العامل تمثل هامش دقة GPS التقريبي.</p><div class="legend"><span><i class="dot green"></i>داخل النطاق</span><span><i class="dot red"></i>خارج النطاق بثقة</span><span><i class="dot" style="background:#c58a16"></i>قرب الحدود / غير حاسم</span><span><i class="dot gray"></i>تحديث قديم</span></div><div class="row map-actions"><button id="openEarth" type="button" class="secondary">عرض المنطقة في Google Earth</button><button id="loadKmzButton" type="button" class="secondary">تحميل الصور الجوية (KMZ)</button><input id="kmzFile" type="file" accept=".kmz,application/vnd.google-earth.kmz" hidden></div><p id="kmzStatus" class="status">حمّل ملف جنوب.kmz مرة واحدة؛ سيُحفظ محلياً على هذا الجهاز.</p><div id="map"></div><p id="mapStatus" class="status">بانتظار البيانات…</p></section>
+<section class="card"><h2>قائمة العمال</h2><div id="workers"></div></section>
+</div>
+</main>
+<footer>رقيب RAQEEB · مشاركة الموقع تتطلب موافقة العامل وإذن GPS من الجهاز.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="/app.js"></script>
+</body></html><script async data-explicit-opt-in="true" data-deployment-id="dpl_BYuNVVVkSouL5KMuFKqAjJjFvw6a" src="https://vercel.live/_next-live/feedback/feedback.js"></script><script async data-explicit-opt-in="true" data-deployment-id="dpl_94bdUshSYtdjaSRWD4tKjm2EtNet" src="https://vercel.live/_next-live/feedback/feedback.js"></script>
