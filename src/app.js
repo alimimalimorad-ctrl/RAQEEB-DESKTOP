@@ -8,7 +8,7 @@ const show=id=>$(id)?.classList.remove("hidden"),hide=id=>$(id)?.classList.add("
 const date=v=>v?new Date(v).toLocaleString("ar-KW"):"—";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function fn(action,data={}){const {data:{session}}=await db.auth.getSession();const h={"Content-Type":"application/json","apikey":K};if(session?.access_token)h.Authorization="Bearer "+session.access_token;const r=await fetch(F,{method:"POST",headers:h,body:JSON.stringify({action,...data})});const j=await r.json().catch(()=>({error:"تعذر قراءة الاستجابة"}));if(!r.ok)throw Error(j.error||"تعذر تنفيذ الطلب");return j;}
-function initMap(){if(map||!$("map")||!window.L)return;map=L.map("map",{preferCanvas:true}).setView([29.2,48],10);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);siteLayer=L.layerGroup().addTo(map);workerLayer=L.layerGroup().addTo(map);setupKmzLoader();}
+function initMap(){if(map||!$("map")||!window.L)return;map=L.map("map",{preferCanvas:true}).setView([29.2,48],10);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.createPane("aerialPane");map.getPane("aerialPane").style.zIndex="350";map.getPane("aerialPane").style.pointerEvents="none";siteLayer=L.layerGroup().addTo(map);workerLayer=L.layerGroup().addTo(map);setupKmzLoader();}
 function distance(a,b,c,d){const rad=x=>x*Math.PI/180,R=6371000,dl=rad(c-a),dn=rad(d-b),h=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function editingSiteFields(){const active=document.activeElement;return !!(active&&$("sites")?.contains(active)&&active.matches("input,textarea,select"));}
 async function load(forceRender=false){
@@ -92,7 +92,7 @@ async function renderKmzBytes(bytes){
    const entryName=names.find(k=>k.toLowerCase()===lower)||names.find(k=>k.toLowerCase().endsWith("/"+lower));
    if(!entryName||zip.files[entryName].dir){missing.push(href);continue;}
    const blob=await zip.files[entryName].async("blob"),url=URL.createObjectURL(blob);nextUrls.push(url);
-   L.imageOverlay(url,[[s,w],[n,e]],{opacity:1,interactive:false}).addTo(nextLayer);
+   L.imageOverlay(url,[[s,w],[n,e]],{opacity:1,interactive:false,pane:"aerialPane"}).addTo(nextLayer);
    south=Math.min(south,s);north=Math.max(north,n);west=Math.min(west,w);east=Math.max(east,e);
   }
   const loaded=nextUrls.length;
