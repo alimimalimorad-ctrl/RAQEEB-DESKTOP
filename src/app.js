@@ -86,7 +86,7 @@ async function renderKmzBytes(bytes){
    if(!box||!href){invalid.push(i+1);continue;}
    const val=n=>Number(kmzDescendantText(box,n)),n=val("north"),s=val("south"),e=val("east"),w=val("west"),rotation=Number(kmzDescendantText(box,"rotation")||0);
    if(![n,s,e,w,rotation].every(Number.isFinite)||n<=s||e<=w||Math.abs(rotation)>0.000001){invalid.push(i+1);continue;}
-   const normalized=decodeURIComponent(href.replace(/\\/g,"/").replace(/^(\.\/)+/,"").replace(/^\/+ /,"").trim());
+   const normalized=decodeURIComponent(href.replace(/\\/g,"/").replace(/^(\.\/)+/,"").replace(/^\/+/,"").trim());
    const lower=normalized.toLowerCase();
    const entryName=names.find(k=>k.toLowerCase()===lower)||names.find(k=>k.toLowerCase().endsWith("/"+lower));
    if(!entryName||zip.files[entryName].dir){missing.push(href);continue;}
