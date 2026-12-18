@@ -2,6 +2,7 @@
 const U="https://zrqhrsotcgxtnncfiaij.supabase.co",K="sb_publishable_TeIAPMWVaEhP1cmH26crlQ_V9nyT5Lp",F=U+"/functions/v1/worker-tracking";
 const db=window.supabase.createClient(U,K),$=id=>document.getElementById(id);
 let map=null,siteLayer=null,workerLayer=null,poll=null,sites=[],workers=[],kmzLayer=null,kmzControl=null,kmzObjectUrls=[];
+const KMZ_BUCKET="raqeeb-map-assets",KMZ_PATH="south/south.kmz";
 const msg=(id,t,c)=>{const e=$(id);if(!e)return;e.textContent=t;e.className="msg "+(c||"");};
 const show=id=>$(id)?.classList.remove("hidden"),hide=id=>$(id)?.classList.add("hidden");
 const date=v=>v?new Date(v).toLocaleString("ar-KW"):"—";
@@ -125,19 +126,35 @@ function setupKmzLoader(){
   try{
    const bytes=await file.arrayBuffer(),result=await renderKmzBytes(bytes);
    try{
-    await saveKmzBytes(bytes);
-    setKmzStatus("اكتمل التحميل: "+result.count+" من "+result.total+" طبقة صور جوية، مع حفظ الملف على هذا الجهاز.", "success");
-   }catch(storageError){
-    setKmzStatus("ظهرت الصور الجوية ("+result.count+" طبقة)، لكن تعذر حفظ الملف محلياً: "+(storageError.message||"مساحة التخزين غير متاحة")+". سيحتاج هذا الجهاز إلى إعادة تحميله بعد إغلاق الصفحة.", "error");
+    const {error:cloudError}=await db.storage.from(KMZ_BUCKET).upload(KMZ_PATH,file,{cacheControl:"3600",contentType:"application/vnd.google-earth.kmz",upsert:true});
+    if(cloudError)throw cloudError;
+    try{await saveKmzBytes(bytes);}catch(_){}
+    setKmzStatus("تم رفع الصور الجوية وحفظها في التخزين المشترك: "+result.count+" من "+result.total+" طبقة. ستظهر تلقائياً على الأجهزة الأخرى عند فتح رقيب.", "success");
+   }catch(cloudError){
+    try{await saveKmzBytes(bytes);}catch(_){}
+    setKmzStatus("ظهرت الصور على هذا الجهاز فقط، لكن تعذر رفعها للتخزين المشترك: "+(cloudError.message||"تحقق من صلاحية حساب المالك والاتصال.")+". لم يتم تأكيد المشاركة بين الأجهزة.", "error");
    }
   }catch(error){setKmzStatus(error.message||"تعذر تحميل ملف KMZ.","error");}
   finally{button.disabled=false;input.value="";}
  };
- readKmzBytes().then(async bytes=>{
-  if(!bytes){setKmzStatus("لم يتم تحميل ملف الصور الجوية على هذا الجهاز بعد.");return;}
-  try{const result=await renderKmzBytes(bytes);setKmzStatus("تمت استعادة الصور الجوية المحفوظة على هذا الجهاز: "+result.count+" من "+result.total+" طبقة.","success");}
-  catch(error){setKmzStatus("تعذر استعادة الصور الجوية المحفوظة: "+(error.message||"ملف غير صالح"),"error");}
- }).catch(error=>setKmzStatus("تعذر فحص التخزين المحلي للصور الجوية: "+(error.message||"خطأ غير معروف"),"error"));
+ (async()=>{
+  try{
+   const {data:publicData}=db.storage.from(KMZ_BUCKET).getPublicUrl(KMZ_PATH);
+   const response=await fetch(publicData.publicUrl,{cache:"no-store"});
+   if(response.ok){
+    const bytes=await response.arrayBuffer(),result=await renderKmzBytes(bytes);
+    try{await saveKmzBytes(bytes);}catch(_){}
+    setKmzStatus("تم تحميل الصور الجوية المشتركة تلقائياً: "+result.count+" من "+result.total+" طبقة. هذه الصور متاحة لجميع الأجهزة.", "success");
+    return;
+   }
+  }catch(_){}
+  try{
+   const bytes=await readKmzBytes();
+   if(!bytes){setKmzStatus("لم يتم رفع ملف الصور الجوية المشترك بعد. ارفع ملف جنوب.kmz مرة واحدة ليظهر على الأجهزة الأخرى.");return;}
+   const result=await renderKmzBytes(bytes);
+   setKmzStatus("تمت استعادة الصور من التخزين المحلي فقط: "+result.count+" من "+result.total+" طبقة. ارفع الملف للتخزين المشترك لمزامنته بين الأجهزة.", "error");
+  }catch(error){setKmzStatus("تعذر استعادة الصور الجوية: "+(error.message||"خطأ غير معروف"),"error");}
+ })();
 }
 
 async function authInit(){
