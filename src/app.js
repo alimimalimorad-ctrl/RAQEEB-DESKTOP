@@ -105,7 +105,7 @@ async function renderKmzBytes(bytes){
   kmzObjectUrls.forEach(URL.revokeObjectURL);kmzObjectUrls=nextUrls;kmzLayer=nextLayer;
   kmzLayer.addTo(map);
   if(kmzControl)map.removeControl(kmzControl);
-  kmzControl=L.control.layers(null,{"الصور الجوية – جنوب ("+loaded+" طبقة)":kmzLayer},{collapsed:true}).addTo(map);
+  kmzControl=L.control.layers(null,{["الصور الجوية – جنوب ("+loaded+" طبقة)"]:kmzLayer},{collapsed:true}).addTo(map);
   map.fitBounds([[south,west],[north,east]],{padding:[15,15]});
   return {count:loaded,total:overlays.length,bounds:{south,north,west,east}};
  }catch(error){nextUrls.forEach(URL.revokeObjectURL);throw error;}
