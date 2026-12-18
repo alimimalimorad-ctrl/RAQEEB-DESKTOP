@@ -69,30 +69,76 @@ async function renderMap(){
 function kmzStore(){return new Promise((resolve,reject)=>{const q=indexedDB.open("raqeeb-map-assets",1);q.onupgradeneeded=()=>q.result.createObjectStore("files");q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
 async function saveKmzBytes(bytes){const dbx=await kmzStore();await new Promise((resolve,reject)=>{const tx=dbx.transaction("files","readwrite");tx.objectStore("files").put(bytes,"south-kmz");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbx.close();}
 async function readKmzBytes(){const dbx=await kmzStore();const value=await new Promise((resolve,reject)=>{const tx=dbx.transaction("files","readonly"),q=tx.objectStore("files").get("south-kmz");q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>reject(q.error);});dbx.close();return value;}
+function kmzLocalName(node,name){return (node.localName||node.nodeName.split(":").pop())===name;}
+function kmzDescendantText(node,name){const found=[...node.getElementsByTagName("*")].find(x=>kmzLocalName(x,name));return found?.textContent?.trim()||"";}
 async function renderKmzBytes(bytes){
  if(!window.JSZip)throw Error("تعذر تحميل مكتبة قراءة KMZ. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
  const zip=await JSZip.loadAsync(bytes),names=Object.keys(zip.files),kmlName=names.find(n=>n.toLowerCase().endsWith(".kml")&&!zip.files[n].dir);
  if(!kmlName)throw Error("لم نعثر على ملف KML داخل KMZ.");
  const xmlText=await zip.files[kmlName].async("text"),xml=new DOMParser().parseFromString(xmlText,"application/xml");
- if(xml.querySelector("parsererror"))throw Error("ملف KML غير صالح.");
- const overlays=[...xml.getElementsByTagName("GroundOverlay")];if(!overlays.length)throw Error("لا توجد طبقات صور جوية GroundOverlay داخل الملف.");
- if(kmzLayer&&map)map.removeLayer(kmzLayer);kmzObjectUrls.forEach(URL.revokeObjectURL);kmzObjectUrls=[];
- kmzLayer=L.layerGroup();let count=0,south=90,north=-90,west=180,east=-180;
- for(const overlay of overlays){const box=overlay.getElementsByTagName("LatLonBox")[0],hrefNode=overlay.getElementsByTagName("href")[0];if(!box||!hrefNode)continue;
-  const val=n=>Number(box.getElementsByTagName(n)[0]?.textContent),n=val("north"),s=val("south"),e=val("east"),w=val("west");if(![n,s,e,w].every(Number.isFinite)||n<=s||e<=w)continue;
-  const href=hrefNode.textContent.trim().replace(/^\.\//,"").replace(/^\//,"");
-  const entryName=names.find(k=>k.toLowerCase()===href.toLowerCase())||names.find(k=>k.toLowerCase().endsWith("/"+href.toLowerCase()));if(!entryName||zip.files[entryName].dir)continue;
-  const blob=await zip.files[entryName].async("blob"),url=URL.createObjectURL(blob);kmzObjectUrls.push(url);L.imageOverlay(url,[[s,w],[n,e]],{opacity:.88,interactive:false}).addTo(kmzLayer);
-  south=Math.min(south,s);north=Math.max(north,n);west=Math.min(west,w);east=Math.max(east,e);count++;}
- if(!count)throw Error("لم نتمكن من قراءة صور الطبقات الجغرافية في الملف.");
- kmzLayer.addTo(map);if(kmzControl)map.removeControl(kmzControl);kmzControl=L.control.layers(null,{"الصور الجوية – جنوب":kmzLayer},{collapsed:true}).addTo(map);
- map.fitBounds([[south,west],[north,east]],{padding:[15,15]});const status=$("kmzStatus");if(status)status.textContent="تم تحميل "+count+" طبقة صور جوية وحفظ الملف على هذا الجهاز.";
+ if(xml.querySelector("parsererror"))throw Error("ملف KML غير صالح أو غير مكتمل.");
+ const overlays=[...xml.getElementsByTagName("*")].filter(x=>kmzLocalName(x,"GroundOverlay"));
+ if(!overlays.length)throw Error("لا توجد طبقات صور جوية GroundOverlay داخل الملف.");
+ const nextLayer=L.layerGroup(),nextUrls=[],missing=[],invalid=[];let south=90,north=-90,west=180,east=-180;
+ try{
+  for(let i=0;i<overlays.length;i++){
+   const overlay=overlays[i],box=[...overlay.getElementsByTagName("*")].find(x=>kmzLocalName(x,"LatLonBox")),href=kmzDescendantText(overlay,"href");
+   if(!box||!href){invalid.push(i+1);continue;}
+   const val=n=>Number(kmzDescendantText(box,n)),n=val("north"),s=val("south"),e=val("east"),w=val("west"),rotation=Number(kmzDescendantText(box,"rotation")||0);
+   if(![n,s,e,w,rotation].every(Number.isFinite)||n<=s||e<=w||Math.abs(rotation)>0.000001){invalid.push(i+1);continue;}
+   const normalized=decodeURIComponent(href.replace(/\\/g,"/").replace(/^(\.\/)+/,"").replace(/^\/+ /,"").trim());
+   const lower=normalized.toLowerCase();
+   const entryName=names.find(k=>k.toLowerCase()===lower)||names.find(k=>k.toLowerCase().endsWith("/"+lower));
+   if(!entryName||zip.files[entryName].dir){missing.push(href);continue;}
+   const blob=await zip.files[entryName].async("blob"),url=URL.createObjectURL(blob);nextUrls.push(url);
+   L.imageOverlay(url,[[s,w],[n,e]],{opacity:1,interactive:false}).addTo(nextLayer);
+   south=Math.min(south,s);north=Math.max(north,n);west=Math.min(west,w);east=Math.max(east,e);
+  }
+  const loaded=nextUrls.length;
+  if(loaded!==overlays.length){
+   const details=[];
+   if(missing.length)details.push("صور غير موجودة: "+missing.slice(0,4).join("، "));
+   if(invalid.length)details.push("طبقات غير صالحة أو ذات دوران غير مدعوم: "+invalid.slice(0,8).join("، "));
+   throw Error("لم يتم تحميل جميع تفاصيل الملف: تم تجهيز "+loaded+" من "+overlays.length+" طبقة. "+details.join("؛ "));
+  }
+  if(kmzLayer&&map)map.removeLayer(kmzLayer);
+  kmzObjectUrls.forEach(URL.revokeObjectURL);kmzObjectUrls=nextUrls;kmzLayer=nextLayer;
+  kmzLayer.addTo(map);
+  if(kmzControl)map.removeControl(kmzControl);
+  kmzControl=L.control.layers(null,{"الصور الجوية – جنوب ("+loaded+" طبقة)":kmzLayer},{collapsed:true}).addTo(map);
+  map.fitBounds([[south,west],[north,east]],{padding:[15,15]});
+  return {count:loaded,total:overlays.length,bounds:{south,north,west,east}};
+ }catch(error){nextUrls.forEach(URL.revokeObjectURL);throw error;}
 }
-function setupKmzLoader(){const button=$("loadKmzButton"),input=$("kmzFile");if(!button||!input||button.dataset.ready)return;button.dataset.ready="1";button.onclick=()=>input.click();
- input.onchange=async()=>{const file=input.files?.[0];if(!file)return;const status=$("kmzStatus");if(status)status.textContent="جارٍ قراءة ملف الصور الجوية…";button.disabled=true;
-  try{const bytes=await file.arrayBuffer();await renderKmzBytes(bytes);try{await saveKmzBytes(bytes);}catch(e){if(status)status.textContent+=" (تعذر حفظ النسخة المحلية؛ قد تحتاج لإعادة تحميل الملف لاحقاً).";}}
-  catch(e){if(status)status.textContent=e.message||"تعذر تحميل ملف KMZ.";}finally{button.disabled=false;input.value="";}};
- readKmzBytes().then(bytes=>{if(bytes)renderKmzBytes(bytes).catch(e=>{const status=$("kmzStatus");if(status)status.textContent="تعذر استعادة الخريطة المحفوظة: "+e.message;});}).catch(()=>{});}
+function setKmzStatus(message,state){
+ const status=$("kmzStatus");if(!status)return;
+ status.textContent=message;status.className="status"+(state?" "+state:"");
+}
+function setupKmzLoader(){
+ const button=$("loadKmzButton"),input=$("kmzFile");
+ if(!button||!input||button.dataset.ready)return;
+ button.dataset.ready="1";
+ button.onclick=()=>input.click();
+ input.onchange=async()=>{
+  const file=input.files?.[0];if(!file)return;
+  button.disabled=true;setKmzStatus("جارٍ قراءة جميع طبقات الصور الجوية والتحقق من تفاصيلها…");
+  try{
+   const bytes=await file.arrayBuffer(),result=await renderKmzBytes(bytes);
+   try{
+    await saveKmzBytes(bytes);
+    setKmzStatus("اكتمل التحميل: "+result.count+" من "+result.total+" طبقة صور جوية، مع حفظ الملف على هذا الجهاز.", "success");
+   }catch(storageError){
+    setKmzStatus("ظهرت الصور الجوية ("+result.count+" طبقة)، لكن تعذر حفظ الملف محلياً: "+(storageError.message||"مساحة التخزين غير متاحة")+". سيحتاج هذا الجهاز إلى إعادة تحميله بعد إغلاق الصفحة.", "error");
+   }
+  }catch(error){setKmzStatus(error.message||"تعذر تحميل ملف KMZ.","error");}
+  finally{button.disabled=false;input.value="";}
+ };
+ readKmzBytes().then(async bytes=>{
+  if(!bytes){setKmzStatus("لم يتم تحميل ملف الصور الجوية على هذا الجهاز بعد.");return;}
+  try{const result=await renderKmzBytes(bytes);setKmzStatus("تمت استعادة الصور الجوية المحفوظة على هذا الجهاز: "+result.count+" من "+result.total+" طبقة.","success");}
+  catch(error){setKmzStatus("تعذر استعادة الصور الجوية المحفوظة: "+(error.message||"ملف غير صالح"),"error");}
+ }).catch(error=>setKmzStatus("تعذر فحص التخزين المحلي للصور الجوية: "+(error.message||"خطأ غير معروف"),"error"));
+}
 
 async function authInit(){
  let rendering=false;
