@@ -2,3 +2,6 @@
 .password-field{display:flex;align-items:center;gap:8px}.password-field input{flex:1;min-width:0}.password-toggle{white-space:nowrap;margin:0}.map-actions{margin:8px 0 10px}
 
 .map-actions{flex-wrap:wrap;gap:8px}.map-actions button{margin:4px 0}#kmzStatus{font-size:13px;min-height:20px}#kmzFile{display:none}
+
+/* مشاركة العامل: أخضر عند وصول تحديث موقع حديث، ورمادي عند التوقف */
+.worker-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.worker-state-dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:0 0 11px}.worker-state-label{font-size:12px;margin-right:auto}.worker-sharing-active{border-color:#159447;background:#f0faf3}.worker-sharing-active .worker-state-dot{background:#159447;box-shadow:0 0 0 3px #15944722}.worker-sharing-active .worker-state-label{color:#137b3b}.worker-sharing-inactive{border-color:#cbd2d6;background:#f4f6f7}.worker-sharing-inactive .worker-state-dot{background:#89949a}.worker-sharing-inactive .worker-state-label{color:#68757b}
