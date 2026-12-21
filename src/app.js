@@ -1,7 +1,7 @@
 (()=>{
 const U="https://zrqhrsotcgxtnncfiaij.supabase.co",K="sb_publishable_TeIAPMWVaEhP1cmH26crlQ_V9nyT5Lp",F=U+"/functions/v1/worker-tracking";
 const db=window.supabase.createClient(U,K),$=id=>document.getElementById(id);
-let map=null,baseMapLayer=null,siteLayer=null,workerLayer=null,poll=null,sites=[],workers=[],kmzLayer=null,kmzControl=null,kmzObjectUrls=[];
+let map=null,baseMapLayer=null,siteLayer=null,workerLayer=null,poll=null,sites=[],workers=[],workerSharing=new Map(),kmzLayer=null,kmzControl=null,kmzObjectUrls=[];
 const KMZ_BUCKET="raqeeb-map-assets",KMZ_PATH="south/south.kmz";
 const msg=(id,t,c)=>{const e=$(id);if(!e)return;e.textContent=t;e.className="msg "+(c||"");};
 const show=id=>$(id)?.classList.remove("hidden"),hide=id=>$(id)?.classList.add("hidden");
@@ -17,7 +17,7 @@ async function load(forceRender=false){
  if(sr.error||wr.error){msg("mapStatus",sr.error?.message||wr.error?.message,"error");show("mapStatus");return;}
  sites=sr.data||[];workers=wr.data||[];
  $("siteCount").textContent=sites.length;$("workerCount").textContent=workers.length;
- if(forceRender||!editingSiteFields())renderSites();renderWorkers();await renderMap();
+ if(forceRender||!editingSiteFields())renderSites();await renderMap();renderWorkers();
 }
 function renderSites(){
  const box=$("sites");box.innerHTML="";
@@ -36,7 +36,7 @@ function renderSites(){
 function renderWorkers(){
  const box=$("workers");box.innerHTML="";
  if(!workers.length){box.textContent="لا يوجد عمال مسجلون.";return;}
- workers.forEach(w=>{const d=document.createElement("div");d.className="worker";const site=sites.find(s=>s.id===w.worksite_id);d.innerHTML="<b>"+esc(w.full_name)+" · "+esc(w.job_number||"بدون رقم وظيفي")+"</b><p class='muted'>كود رقيب: "+esc(w.worker_code)+" · "+esc(site?.name||"غير محدد الموقع")+" · "+(w.tracking_consent_at?"موافق على مشاركة الموقع":"المشاركة متوقفة")+" · "+(w.active?"نشط":"موقوف")+"</p>";box.append(d);});
+ workers.forEach(w=>{const d=document.createElement("div"),isSharing=workerSharing.get(w.id)===true;d.className="worker "+(isSharing?"worker-sharing-active":"worker-sharing-inactive");const site=sites.find(s=>s.id===w.worksite_id);d.innerHTML="<div class='worker-heading'><span class='worker-state-dot' aria-hidden='true'></span><b>"+esc(w.full_name)+" · "+esc(w.job_number||"بدون رقم وظيفي")+"</b><strong class='worker-state-label'>"+(isSharing?"المشاركة نشطة":"المشاركة غير نشطة")+"</strong></div><p class='muted'>كود رقيب: "+esc(w.worker_code)+" · "+esc(site?.name||"غير محدد الموقع")+" · "+(w.tracking_consent_at?"موافق على مشاركة الموقع":"لم يوافق على مشاركة الموقع")+" · "+(w.active?"حساب العامل فعال":"حساب العامل موقوف")+"</p>";box.append(d);});
 }
 async function renderMap(){
  initMap();if(!map)return;siteLayer.clearLayers();workerLayer.clearLayers();
@@ -45,12 +45,12 @@ async function renderMap(){
  const ids=workers.map(w=>w.id),{data,error}=await db.from("location_updates").select("*").in("worker_id",ids).order("recorded_at",{ascending:false}).limit(5000);
  if(error){$("mapStatus").textContent=error.message;return;}
  const latest=new Map();(data||[]).forEach(p=>{if(!latest.has(p.worker_id))latest.set(p.worker_id,p);});
- const now=Date.now(),fresh=[...latest.values()].filter(p=>now-new Date(p.recorded_at).getTime()<20000);
+ const now=Date.now();workerSharing=new Map(workers.map(w=>{const p=latest.get(w.id),age=p?now-new Date(p.recorded_at).getTime():Infinity;return [w.id,!!(w.active&&w.tracking_consent_at&&p&&Number.isFinite(age)&&age>=0&&age<20000)];}));const fresh=[...latest.values()].filter(p=>now-new Date(p.recorded_at).getTime()<20000);
  $("locatedCount").textContent=fresh.length+" / "+workers.length;
  const newest=[...latest.values()].sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at))[0];$("lastUpdate").textContent=newest?date(newest.recorded_at):"—";
  $("mapStatus").textContent="آخر مزامنة: "+date(new Date().toISOString())+" · النقاط الحديثة خلال آخر 20 ثانية";
  const bounds=[];
- latest.forEach(p=>{const w=workers.find(x=>x.id===p.worker_id);if(!w)return;const site=sites.find(s=>s.id===w.worksite_id),isFresh=now-new Date(p.recorded_at).getTime()<20000,valid=site&&site.latitude!==null&&site.longitude!==null&&Number(site.latitude)!==0&&Number(site.longitude)!==0,gap=valid?distance(p.latitude,p.longitude,site.latitude,site.longitude):null,accuracy=Number(p.accuracy_m),hasAccuracy=Number.isFinite(accuracy)&&accuracy>=0,inside=valid&&hasAccuracy?(gap+accuracy<=Number(site.radius_m||500)?true:gap-accuracy>Number(site.radius_m||500)?false:null):null,color=!isFresh?"#89949a":!valid?"#2478a8":inside===null?"#c58a16":inside?"#159447":"#d43c35",status=!isFresh?"موقع قديم":!valid?"غير محدد الموقع":!hasAccuracy?"دقة GPS غير معروفة · تحقق غير حاسم":inside===null?"قرب حدود الموقع · تحقق غير حاسم":inside?"داخل نطاق العمل بثقة":"خارج نطاق العمل بثقة",label=esc(w.full_name)+" · "+esc(w.job_number||w.worker_code);
+ latest.forEach(p=>{const w=workers.find(x=>x.id===p.worker_id);if(!w)return;const site=sites.find(s=>s.id===w.worksite_id),isFresh=now-new Date(p.recorded_at).getTime()<20000,valid=site&&site.latitude!==null&&site.longitude!==null&&Number(site.latitude)!==0&&Number(site.longitude)!==0,gap=valid?distance(p.latitude,p.longitude,site.latitude,site.longitude):null,accuracy=Number(p.accuracy_m),hasAccuracy=Number.isFinite(accuracy)&&accuracy>=0,inside=valid&&hasAccuracy?(gap+accuracy<=Number(site.radius_m||500)?true:gap-accuracy>Number(site.radius_m||500)?false:null):null,color=workerSharing.get(w.id)?"#159447":"#89949a",status=!isFresh?"موقع قديم":!valid?"غير محدد الموقع":!hasAccuracy?"دقة GPS غير معروفة · تحقق غير حاسم":inside===null?"قرب حدود الموقع · تحقق غير حاسم":inside?"داخل نطاق العمل بثقة":"خارج نطاق العمل بثقة",label=esc(w.full_name)+" · "+esc(w.job_number||w.worker_code);
  if(isFresh&&hasAccuracy&&accuracy>0){L.circle([p.latitude,p.longitude],{radius:accuracy,color:"#557b91",weight:1,opacity:.55,fillColor:"#8fb5c8",fillOpacity:.12,interactive:false}).addTo(workerLayer);}const marker=L.circleMarker([p.latitude,p.longitude],{radius:8,color,fillColor:color,fillOpacity:.95,weight:2}).addTo(workerLayer);
  const popup=document.createElement("div");popup.dir="rtl";
  const info=document.createElement("div");info.innerHTML="<b>"+label+"</b><br>"+esc(status)+"<br>الموقع: "+esc(site?.name||"غير محدد الموقع")+"<br>آخر تحديث: "+esc(date(p.recorded_at))+"<br>دقة GPS: "+(hasAccuracy?Math.round(accuracy)+" متر":"غير معروفة");popup.appendChild(info);
