@@ -1,14 +1,14 @@
 (()=>{
 const U="https://zrqhrsotcgxtnncfiaij.supabase.co",K="sb_publishable_TeIAPMWVaEhP1cmH26crlQ_V9nyT5Lp",F=U+"/functions/v1/worker-tracking";
 const db=window.supabase.createClient(U,K),$=id=>document.getElementById(id);
-let map=null,siteLayer=null,workerLayer=null,poll=null,sites=[],workers=[],kmzLayer=null,kmzControl=null,kmzObjectUrls=[];
+let map=null,baseMapLayer=null,siteLayer=null,workerLayer=null,poll=null,sites=[],workers=[],kmzLayer=null,kmzControl=null,kmzObjectUrls=[];
 const KMZ_BUCKET="raqeeb-map-assets",KMZ_PATH="south/south.kmz";
 const msg=(id,t,c)=>{const e=$(id);if(!e)return;e.textContent=t;e.className="msg "+(c||"");};
 const show=id=>$(id)?.classList.remove("hidden"),hide=id=>$(id)?.classList.add("hidden");
 const date=v=>v?new Date(v).toLocaleString("ar-KW"):"—";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function fn(action,data={}){const {data:{session}}=await db.auth.getSession();const h={"Content-Type":"application/json","apikey":K};if(session?.access_token)h.Authorization="Bearer "+session.access_token;const r=await fetch(F,{method:"POST",headers:h,body:JSON.stringify({action,...data})});const j=await r.json().catch(()=>({error:"تعذر قراءة الاستجابة"}));if(!r.ok)throw Error(j.error||"تعذر تنفيذ الطلب");return j;}
-function initMap(){if(map||!$("map")||!window.L)return;map=L.map("map",{preferCanvas:true}).setView([29.2,48],10);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.createPane("aerialPane");map.getPane("aerialPane").style.zIndex="350";map.getPane("aerialPane").style.pointerEvents="none";siteLayer=L.layerGroup().addTo(map);workerLayer=L.layerGroup().addTo(map);setupKmzLoader();}
+function initMap(){if(map||!$("map")||!window.L)return;map=L.map("map",{preferCanvas:true}).setView([29.2,48],10);baseMapLayer=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);map.createPane("aerialPane");map.getPane("aerialPane").style.zIndex="350";map.getPane("aerialPane").style.pointerEvents="none";siteLayer=L.layerGroup().addTo(map);workerLayer=L.layerGroup().addTo(map);setupKmzLoader();}
 function distance(a,b,c,d){const rad=x=>x*Math.PI/180,R=6371000,dl=rad(c-a),dn=rad(d-b),h=Math.sin(dl/2)**2+Math.cos(rad(a))*Math.cos(rad(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function editingSiteFields(){const active=document.activeElement;return !!(active&&$("sites")?.contains(active)&&active.matches("input,textarea,select"));}
 async function load(forceRender=false){
